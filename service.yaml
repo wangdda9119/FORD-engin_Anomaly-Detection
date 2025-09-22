@@ -1,0 +1,106 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: engin-vue
+---
+# FastAPI Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sk113-fastapi-deploy
+  namespace: engin-vue
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: sk113-fastapi
+  template:
+    metadata:
+      labels:
+        app: sk113-fastapi
+    spec:
+      containers:
+      - name: fastapi
+        image: fastapi-app:local   # 로컬 태그
+        imagePullPolicy: Never     # 로컬 이미지 강제 사용
+        ports:
+        - containerPort: 8021
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sk113-fastapi-service
+  namespace: engin-vue
+spec:
+  selector:
+    app: sk113-fastapi
+  ports:
+  - protocol: TCP
+    port: 8021
+    targetPort: 8021
+  type: ClusterIP
+---
+# Vue (Nginx) Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sk113-vue-deploy
+  namespace: engin-vue
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: sk113-vue
+  template:
+    metadata:
+      labels:
+        app: sk113-vue
+    spec:
+      containers:
+      - name: vue
+        image: vue-app:local       # 로컬 태그
+        imagePullPolicy: Never     # 로컬 이미지 강제 사용
+        ports:
+        - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sk113-vue-service
+  namespace: engin-vue
+spec:
+  selector:
+    app: sk113-vue
+  ports:
+  - protocol: TCP
+    port: 80
+    targetPort: 80
+  type: ClusterIP
+---
+# Ingress
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: sk113-ingress
+  namespace: engin-vue
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+spec:
+  rules:
+  - host: engin.local
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: sk113-vue-service
+            port:
+              number: 80
+      - path: /api
+        pathType: Prefix
+        backend:
+          service:
+            name: sk113-fastapi-service
+            port:
+              number: 8021
